@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Landmark Recorder</title>
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Outfit:wght@400;700&display=swap" rel="stylesheet">
+    <!-- MediaPipe -->
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/holistic/holistic.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+    <!-- Local CSS -->
+    <link rel="stylesheet" href="index.css">
+    <style>
+        body { font-family: 'Outfit', 'Inter', sans-serif; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Landmark Studio</h1>
+            <p style="color: var(--text-dim); max-width: 600px; margin: 0.5rem auto;">
+                Esta es una prueba de concepto para saber si es viable utilizar la cámara para verificar si las personas hacen las señas correctamente.
+            </p>
+        </header>
+
+        <section class="card instructions-card">
+            <div class="instructions-content">
+                <div class="text-info">
+                    <h3>Normas de ejecución:</h3>
+                    <ul>
+                        <li><span class="point">1</span> Use la mano dominante.</li>
+                        <li><span class="point">2</span> Mantenga el brazo en una posición cómoda con la mano a la altura del hombro.</li>
+                        <li><span class="point">3</span> Haga las letras con la palma hacia el frente.</li>
+                        <li><span class="point">4</span> Haga las letras con muy poco movimiento.</li>
+                        <li><span class="point">5</span> Realice las letras lo más correctamente posible.</li>
+                    </ul>
+                    <div style="margin-top: 1.5rem; padding: 1rem; background: rgba(99, 102, 241, 0.1); border-radius: 0.5rem; border-left: 4px solid var(--primary);">
+                        <strong>Colóquese en la siguiente posición:</strong>
+                    </div>
+                </div>
+                <div class="position-image-container">
+                    <img src="static/main-position.png" alt="Posición Inicial" class="position-image">
+                </div>
+            </div>
+        </section>
+
+        <div class="main-workspace">
+            <section class="card target-sign-card" id="target-sign-section">
+                <span class="badge">Siguiente Seña</span>
+                <div class="target-sign-content">
+                    <div class="target-image-container">
+                        <img src="static/a.jpg" alt="Letra A" id="target-sign-image" class="target-image">
+                    </div>
+                    <div class="target-sign-display">
+                    <button class="nav-btn" id="btn-prev-sign" title="Anterior">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+                    </button>
+                    <span id="current-target-name">Letra A</span>
+                    <button class="nav-btn" id="btn-next-sign" title="Siguiente">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                    </button>
+                </div>
+                </div>
+            </section>
+
+            <section class="card camera-card">
+                <div class="status-bar">
+                    <div style="display: flex; gap: 0.75rem; align-items: center;">
+                        <span class="status-pill status-live" id="live-indicator">LIVE</span>
+                        <button id="btn-toggle-camera" class="cam-toggle-btn" title="Apagar/Encender Cámara">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="cam-on-svg"><path d="M23 7l-7 5 7 5V7z"></path><rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect></svg>
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="cam-off-svg" style="display:none;"><path d="M16 16v1a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2m5.66 0H14a2 2 0 0 1 2 2v3.34"></path><path d="M23 7l-7 5 7 5V7z"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>
+                        </button>
+                    </div>
+                    <span id="frame-counter">Frames: 0</span>
+                    <span id="recording-time">00:00</span>
+                </div>
+                
+                <div class="video-section">
+                    <video id="camera-video" playsinline></video>
+                    <canvas id="visualization-canvas"></canvas>
+
+                    <div class="preview-overlay" id="preview-overlay">
+                        <h2 style="margin-bottom: 0.5rem;">Pre-visualización</h2>
+                        <p style="margin-bottom: 2rem; color: var(--text-dim);"> Landmarks normalizados (Estilo 02_visualizar_npy)</p>
+                        <canvas id="replay-canvas"></canvas>
+                        
+                        <div class="confirm-actions">
+                            <button class="btn-primary" id="btn-approve" style="background: var(--success);">
+                                <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
+                                    <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd" />
+                                </svg>
+                                Enviar a la API
+                            </button>
+                            <button class="btn-primary" id="btn-retry" style="background: rgba(255, 255, 255, 0.1);">
+                                Intentar de nuevo
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="controls">
+                    <button class="btn-record" id="btn-start-record">
+                        <span id="btn-record-text">Iniciar Grabación</span>
+                    </button>
+                    <button class="btn-record" id="btn-stop-record" disabled style="background: #ef4444; border: 2px solid #ef4444; display:none;">
+                        Detener Grabación
+                    </button>
+                </div>
+            </section>
+        </div>
+
+        <section class="card privacy-note" style="margin-top: 1.5rem; background: rgba(30, 41, 59, 0.4); border: 1px dashed rgba(255,255,255,0.1);">
+            <div style="display: flex; gap: 1rem; align-items: flex-start;">
+                <span style="font-size: 1.5rem;">🔒</span>
+                <div>
+                    <h3 style="color: var(--text-dim); font-size: 0.9rem; text-transform: uppercase; margin-bottom: 0.5rem;">Nota de Privacidad y Metodología</h3>
+                    <p style="font-size: 0.85rem; line-height: 1.5; color: var(--text-light);">
+                        <b>Procesamiento Local:</b> No grabamos ni almacenamos archivos de video. La cámara se utiliza exclusivamente para extraer los puntos clave (Landmarks) del cuerpo usando <b>MediaPipe Holistic</b> directamente en tu navegador. 
+                        <br><br>
+                        <b>Datos Almacenados:</b> Solo guardamos las coordenadas matemáticas (vectores X, Y, Z) resultantes. Este experimento busca determinar la viabilidad de modelos <b>LSTM</b> para Lengua de Señas, evaluando cuántas muestras se requieren para señas simples (Letra A) versus señas con movimiento complejo (Letra CH, LL).
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        <section class="card" id="api-status-card" style="margin-top: 1rem; padding: 1rem; display: none;">
+            <div id="api-status-message" style="display: flex; align-items: center; gap: 0.5rem;">
+                <!-- Icon and Text added here by JS -->
+            </div>
+        </section>
+        <section class="card gallery-card" id="gallery-section">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+                <h2 style="font-size: 1.5rem; color: var(--primary);">Galería de Capturas</h2>
+                <div class="stat-item">
+                    <span class="stat-label">Total Submits</span>
+                    <span class="stat-value" id="total-submits">0</span>
+                </div>
+                <button class="btn-primary" id="btn-refresh-gallery" style="padding: 0.5rem 1rem; font-size: 0.85rem;">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 0.5rem;"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
+                    Actualizar
+                </button>
+                <button class="btn-primary" id="btn-download-all" style="padding: 0.5rem 1rem; font-size: 0.85rem; background: var(--success);">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 0.5rem;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                    Descargar Todas (.zip)
+                </button>
+            </div>
+            
+            <div id="gallery-container" class="gallery-container">
+                <!-- Grupos de letras aparecerán aquí -->
+                <p style="text-align: center; color: var(--text-dim);">Cargando capturas...</p>
+            </div>
+        </section>
+    </div>
+
+    <!-- Modal de Visualización en Pantalla Completa -->
+    <div id="full-screen-modal" class="modal-overlay">
+        <div class="modal-content">
+            <button id="btn-close-modal" class="modal-close">&times;</button>
+            <div class="modal-body">
+                <h2 id="modal-title" style="margin-bottom: 0.5rem;">Cargando...</h2>
+                <p id="modal-subtitle" style="color: var(--text-dim); margin-bottom: 1.5rem;"></p>
+                <canvas id="modal-replay-canvas"></canvas>
+                <div class="modal-controls">
+                    <button class="btn-primary" id="btn-close-modal-bottom">Cerrar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Contenedor para Notificaciones (Toasts) -->
+    <div id="toast-container" class="toast-container"></div>
+
+    <!-- Scripts -->
+    <script src="index.js"></script>
+</body>
+</html>

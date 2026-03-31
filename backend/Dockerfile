@@ -22,6 +22,7 @@ EXPOSE 3001
 
 # Definir variables de entorno por defecto
 ENV CAPTURE_DIR=/app/experiment/frontend_captured
+ENV FLASK_DEBUG=0
 
-# Comando para lanzar la API
-CMD ["python", "api_landmarks.py"]
+# Comando para lanzar la API con Gunicorn (Producción)
+CMD ["gunicorn", "--bind", "0.0.0.0:3001", "api_landmarks:app"]
